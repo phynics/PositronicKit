@@ -344,10 +344,9 @@ actor ToolRouter {
             }
         }
 
-        // modelRoundIndex intentionally omitted: handlePendingToolCalls receives no model-round index, and
-        // adding a parameter just for logging exceeds this ticket's blast radius.
         let batchMeta: Logger.Metadata = [
             LogKeys.timelineID: .string(timelineId.uuidString),
+            LogKeys.modelRoundIndex: .string("\(modelRoundIndex)"),
             "total": .string("\(calls.count)"),
             "deferred": .string("\(deferredCount)"),
             "resolved": .string("\(resolvedToolParams.count)"),

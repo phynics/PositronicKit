@@ -565,7 +565,7 @@ is package-scoped; the repository protocol is unchanged in this release (ADR 001
 
 - **Repo hygiene (#271):** `PKContracts` no longer declares the unused `Crypto` dependency
   (kept on `PKUtilities` where it is imported); planning documents are folded into
-  ADR 0015 and removed from `docs/`; `PersistenceLayer` DocC points at
+  ADR 0018 and removed from `docs/`; `PersistenceLayer` DocC points at
   `validateDurability()`, the `PKTestSupport` conformance suites, and the planned
   `PKSQLiteStorage` backend (#265).
 
