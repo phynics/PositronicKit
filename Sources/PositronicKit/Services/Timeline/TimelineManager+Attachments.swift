@@ -51,7 +51,7 @@ extension TimelineManager {
         try Task.checkCancellation()
         try requireTimelineLiveness(for: timelineID, version: livenessVersion)
 
-        let (timeline, claimedNewBinding): (TimelineRecord, Bool) = try await withTimelineAuthority(timelineID) { [self] in
+        let claimedNewBinding = try await withTimelineAuthority(timelineID) { [self] in
             // The initial lookup above only validates the request. Re-read after acquiring the
             // authority lane so metadata committed by another Timeline mutation is not overwritten.
             var candidate = try await self.storedTimeline(timelineID, operation: "attachWorkspace refresh")
@@ -77,6 +77,7 @@ extension TimelineManager {
                 try await self.requireExecutionContextMutable(for: timelineID)
                 candidate.updatedAt = Date()
                 try await self.timelineStore.saveTimeline(candidate)
+                await self.replaceCachedTimelineIfPresent(candidate)
             } catch {
                 if claimed {
                     _ = try? await self.workspaceBindingRepository.release(
@@ -87,7 +88,7 @@ extension TimelineManager {
                 }
                 throw error
             }
-            return (candidate, claimed)
+            return claimed
         }
         do {
             try requireTimelineLiveness(for: timelineID, version: livenessVersion)
@@ -104,7 +105,6 @@ extension TimelineManager {
             }
             throw error
         }
-        replaceCachedTimelineIfPresent(timeline)
 
         if let toolManager = toolManagers[timelineID], let resolvedWorkspace {
             await toolManager.registerWorkspace(resolvedWorkspace)
@@ -115,7 +115,7 @@ extension TimelineManager {
         try await requireExecutionContextMutable(for: timelineID)
         _ = try await cachedOrStoredTimeline(timelineID, operation: "detachWorkspace")
 
-        let timeline = try await withTimelineAuthority(timelineID) { [self] in
+        try await withTimelineAuthority(timelineID) { [self] in
             // The initial lookup above only validates the request. Re-read after acquiring the
             // authority lane so metadata committed by another Timeline mutation is not overwritten.
             var candidate = try await self.storedTimeline(timelineID, operation: "detachWorkspace refresh")
@@ -137,6 +137,7 @@ extension TimelineManager {
                 try await self.requireExecutionContextMutable(for: timelineID)
                 candidate.updatedAt = Date()
                 try await self.timelineStore.saveTimeline(candidate)
+                await self.replaceCachedTimelineIfPresent(candidate)
             } catch {
                 if owner == timelineID {
                     _ = try? await self.workspaceBindingRepository.claim(
@@ -147,9 +148,7 @@ extension TimelineManager {
                 }
                 throw error
             }
-            return candidate
         }
-        replaceCachedTimelineIfPresent(timeline)
 
         if let toolManager = toolManagers[timelineID] {
             await toolManager.unregisterWorkspace(workspaceId)

@@ -212,13 +212,17 @@ extension TimelineManager {
     }
 
     /// Updates the title of a specific timeline.
+    ///
+    /// Each save writes the whole record, so the stored record is read inside the authority lane.
+    /// The cache changes only after the save succeeds.
     func updateTimelineTitle(_ timelineID: UUID, title: String) async throws {
-        var timeline = try await cachedOrStoredTimeline(timelineID, operation: "updateTimelineTitle")
-        timeline.title = title
-        timeline.updatedAt = Date()
-
-        replaceCachedTimelineIfPresent(timeline)
-        try await timelineStore.saveTimeline(timeline)
+        try await withTimelineAuthority(timelineID) { [self] in
+            var timeline = try await self.storedTimeline(timelineID, operation: "updateTimelineTitle")
+            timeline.title = title
+            timeline.updatedAt = Date()
+            try await self.timelineStore.saveTimeline(timeline)
+            await self.replaceCachedTimelineIfPresent(timeline)
+        }
     }
 
     /// Evicts all in-memory runtime state for a Timeline: its cached metadata,

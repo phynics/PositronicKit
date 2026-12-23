@@ -18,6 +18,10 @@ for tagged releases beginning with `1.0.0`.
   was dropped; configure its base instead. An `http` endpoint without a port now uses port 80
   rather than 443. `PKOpenRouterProvider` keeps percent-encoded characters in a path prefix, so
   `tenant%2Fa` stays one segment.
+- **Renaming a Timeline no longer loses a concurrent change (#442).** Renaming a Timeline while an
+  Agent attached to or detached from it could silently undo the attachment, the detachment or the
+  new title. Rename, Agent detach, forced Agent deletion and Agent retirement now re-read the stored
+  Timeline and run one at a time with its other changes. A failed rename leaves the title unchanged.
 
 ## [7.0.0] - 2026-11-01
 

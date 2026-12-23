@@ -255,10 +255,10 @@ actor AgentManager {
             updated.attachedAgentID = agentID
             updated.updatedAt = Date()
             try await self.timelineStore.saveTimeline(updated)
+            await self.timelineManager?.replaceCachedTimelineIfPresent(updated)
             return (timeline: updated, didAttach: true)
         }
         guard result.didAttach else { return }
-        await timelineManager?.replaceCachedTimelineIfPresent(result.timeline)
         let timeline = result.timeline
 
         await recordAttachment(agent: agent, to: timeline)
@@ -290,28 +290,16 @@ actor AgentManager {
     }
 
     private func detachUnlocked(agentID: UUID, from timelineID: UUID) async throws {
-        try await requireExecutionContextMutable(for: timelineID)
-        guard let timeline = try await timelineStore.fetchTimeline(id: timelineID) else {
-            throw TimelineError.timelineNotFound
+        let detached = try await updateStoredTimeline(timelineID) { timeline in
+            guard timeline.attachedAgentID == agentID else { return false }
+            // Prevent detaching an agent from its own private timeline
+            if timeline.isPrivate {
+                throw AgentError.cannotDetachFromOwnPrivateTimeline(timelineID)
+            }
+            timeline.attachedAgentID = nil
+            return true
         }
-
-        guard timeline.attachedAgentID == agentID else { return }
-
-        // Prevent detaching an agent from its own private timeline
-        if timeline.isPrivate, timeline.attachedAgentID == agentID {
-            throw AgentError.cannotDetachFromOwnPrivateTimeline(timelineID)
-        }
-
-        let originalTimeline = timeline
-        let updatedTimeline = try await timelineAuthorityCoordinator.withTimeline(timelineID) { [self, originalTimeline] in
-            try await self.requireExecutionContextMutable(for: timelineID)
-            var updated = originalTimeline
-            updated.attachedAgentID = nil
-            updated.updatedAt = Date()
-            try await self.timelineStore.saveTimeline(updated)
-            return updated
-        }
-        await timelineManager?.replaceCachedTimelineIfPresent(updatedTimeline)
+        guard let timeline = detached else { return }
 
         // Log to agent's private timeline if it still exists
         if let agent = try? await agentStore.fetchAgent(id: agentID) {
@@ -328,6 +316,36 @@ actor AgentManager {
                     "Failed to persist detach audit log for agent \(agentID) on timeline \(timelineID) (private timeline \(agent.privateTimelineID)): \(ErrorKit.userFriendlyMessage(for: error))")
             }
             logger.info("Agent '\(agent.name)' detached from timeline '\(timeline.title)'")
+        }
+    }
+
+    /// Changes the stored Timeline record inside its authority lane, then refreshes the cache.
+    ///
+    /// Each save writes the whole record, so a record read before the lane could overwrite a
+    /// change committed while this operation was waiting.
+    ///
+    /// - Parameters:
+    ///   - rejectsActiveTurn: Whether an active Turn on the Timeline makes the change fail.
+    ///   - change: Edits the current record. Returns `false` to leave it unsaved.
+    /// - Returns: The saved record, or `nil` when `change` returned `false`.
+    /// - Throws: `TimelineError.timelineNotFound` when the Timeline is not stored.
+    private func updateStoredTimeline(
+        _ timelineID: UUID,
+        rejectsActiveTurn: Bool = true,
+        change: @escaping @Sendable (inout TimelineRecord) throws -> Bool
+    ) async throws -> TimelineRecord? {
+        try await timelineAuthorityCoordinator.withTimeline(timelineID) { [self] in
+            if rejectsActiveTurn {
+                try await self.requireExecutionContextMutable(for: timelineID)
+            }
+            guard var timeline = try await self.timelineStore.fetchTimeline(id: timelineID) else {
+                throw TimelineError.timelineNotFound
+            }
+            guard try change(&timeline) else { return nil }
+            timeline.updatedAt = Date()
+            try await self.timelineStore.saveTimeline(timeline)
+            await self.timelineManager?.replaceCachedTimelineIfPresent(timeline)
+            return timeline
         }
     }
 
@@ -518,11 +536,13 @@ actor AgentManager {
         // The primary Timeline is an Agent-owned continuity boundary. Retiring disables new
         // managed activity by archiving it; its durable history remains available to purge
         // policy and historical attribution.
-        if let primaryTimeline = try await timelineStore.fetchTimeline(id: agent.privateTimelineID) {
-            var disabled = primaryTimeline
-            disabled.isArchived = true
-            disabled.updatedAt = Date()
-            try await timelineStore.saveTimeline(disabled)
+        do {
+            _ = try await updateStoredTimeline(agent.privateTimelineID, rejectsActiveTurn: false) { timeline in
+                timeline.isArchived = true
+                return true
+            }
+        } catch TimelineError.timelineNotFound {
+            // Nothing is left to archive.
         }
     }
 
@@ -607,23 +627,26 @@ actor AgentManager {
 
         // Force-detach from non-private timelines
         for timeline in nonPrivateAttached {
-            let originalTimeline = timeline
-            let updatedTimeline = try await timelineAuthorityCoordinator.withTimeline(timeline.id) { [self, originalTimeline] in
-                try await self.requireExecutionContextMutable(for: originalTimeline.id)
-                var updated = originalTimeline
-                updated.attachedAgentID = nil
-                updated.updatedAt = Date()
-                try await self.timelineStore.saveTimeline(updated)
-                return updated
+            do {
+                _ = try await updateStoredTimeline(timeline.id) { current in
+                    // The Agent may have been detached since the list was read.
+                    guard current.attachedAgentID == id else { return false }
+                    current.attachedAgentID = nil
+                    return true
+                }
+            } catch TimelineError.timelineNotFound {
+                // The Timeline was deleted since the list was read, so no attachment is left.
             }
-            await timelineManager?.replaceCachedTimelineIfPresent(updatedTimeline)
         }
 
         // Delete the private timeline before the workspace or agent record. If this fails,
         // preserve the agent and its workspace so the operation can be retried without
         // leaving a persisted timeline pointing at a removed agent.
         do {
-            try await timelineStore.deleteTimeline(id: agent.privateTimelineID)
+            // The lane keeps a concurrent rename from saving the record again after the deletion.
+            try await timelineAuthorityCoordinator.withTimeline(agent.privateTimelineID) { [self] in
+                try await self.timelineStore.deleteTimeline(id: agent.privateTimelineID)
+            }
         } catch {
             logger.error(
                 "Failed to delete private timeline \(agent.privateTimelineID) for agent \(id): \(ErrorKit.userFriendlyMessage(for: error))")
