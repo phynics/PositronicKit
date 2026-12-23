@@ -48,16 +48,6 @@ public actor OpenRouterClient: LLMClientProtocol {
 
     private static let defaultBaseURL = URL(string: "https://openrouter.ai/api")!
 
-    /// Decoder for streamed `LLMStreamChunk`s. Uses `.convertFromSnakeCase` because the OpenAI/
-    /// OpenRouter SSE wire format is snake_case (`tool_calls`, `finish_reason`, `prompt_tokens`)
-    /// while `LLMStreamChunk` and its nested types use camelCase properties with no explicit
-    /// CodingKeys. Without this, those fields silently decode to nil (YAK-23).
-    package static let streamChunkDecoder_DEPRECATED: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return decoder
-    }()
-
     /// Creates a client that talks to the given OpenRouter-compatible endpoint over
     /// `URLSession`.
     ///

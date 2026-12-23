@@ -120,7 +120,6 @@ struct TurnPreparation: Sendable {
         // Sidecar directives steer generation only through prompt text (SDC-7). The per-turn
         // directive list is volatile (consumer-scheduled, changes turn-to-turn), so it rides
         // with the user query — the LAST prompt section — keeping the system prefix byte-stable
-        // with the user query — the LAST prompt section — keeping the system prefix byte-stable
         // for provider prompt caching. The optional semi-stable mechanism preamble can be
         // layered into host system instructions (`SidecarSchemaComposer.mechanismPreamble`); the
         // mechanism does not depend on it. The runtime adds no instructions of its own, so a nil
