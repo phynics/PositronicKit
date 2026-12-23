@@ -239,7 +239,7 @@ jobs:
         run: nix develop -c make verify-products
 
       - name: Run a focused test in the flake dev shell
-        run: nix develop -c swift test --filter MessageContentTests
+        run: nix develop -c swift test --build-system native --filter MessageContentTests
 
   # Downstream compatibility (#282): build the two consumers against this checkout via a
   # local-path override. 7.0 breaks them intentionally until #282 lands, so the job is
