@@ -326,6 +326,19 @@ jobs:
           )
           if count == 0:
               raise SystemExit("Yakamoz no longer declares a PositronicKit package; update this override")
+
+          # Both projects pin swift-json-schema exactly, so Yakamoz's pin must match this checkout's.
+          package = pathlib.Path(workspace, "positronickit", "Package.swift").read_text(encoding="utf-8")
+          pin = re.search(r'swift-json-schema", exact: "([^"]+)"', package)
+          if pin is None:
+              raise SystemExit("PositronicKit no longer pins swift-json-schema exactly; update this override")
+          patched, count = re.subn(
+              r"(  swift-json-schema:\n    url: [^\n]*\n    exactVersion: )[^\n]*",
+              rf"\g<1>{pin.group(1)}",
+              patched,
+          )
+          if count == 0:
+              raise SystemExit("Yakamoz no longer pins swift-json-schema exactly; update this override")
           manifest.write_text(patched, encoding="utf-8")
           PY
 
@@ -344,5 +357,6 @@ jobs:
             -scheme Yakamoz \
             -destination 'generic/platform=macOS' \
             -skipMacroValidation \
+            -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
         working-directory: yakamoz

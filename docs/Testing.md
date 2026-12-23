@@ -211,7 +211,8 @@ and skips a provider's job when its key is absent, so a repository without keys 
 nothing. Every job is report-only (`continue-on-error: true`) and never gates a pull
 request. The same workflow owns `make verify-openai-contract` (the recorded transport
 contract, which needs no secret), the Nix flake build, and report-only downstream
-builds of Gnostic and Yakamoz against this checkout via a local-path override.
+builds of Gnostic and Yakamoz against this checkout via a local-path override. The
+Yakamoz override also rewrites its exact `swift-json-schema` pin to match this checkout.
 
 ## iOS Simulator lane
 

@@ -364,6 +364,10 @@ def test_nightly_live_includes_the_contract_nix_and_downstream_lanes() -> None:
     assert ".package(path: " in workflow, workflow
     assert "https://github.com/phynics/Gnostic.git" in workflow, workflow
     assert "https://github.com/phynics/Yakamoz.git" in workflow, workflow
+    # Yakamoz pins swift-json-schema exactly and uses a package build plugin.
+    yakamoz = job_block(workflow, "downstream-yakamoz")
+    assert "swift-json-schema" in yakamoz, yakamoz
+    assert "-skipPackagePluginValidation" in yakamoz, yakamoz
 
 
 def test_dependabot_groups_actions_and_swift_weekly() -> None:
