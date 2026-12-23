@@ -177,7 +177,8 @@ public actor OpenRouterClient: LLMClientProtocol {
               let host = components.host,
               !host.isEmpty else { return defaultBaseURL }
 
-        var path = components.path
+        // Percent-encoded throughout, so an encoded slash in a prefix stays one path segment.
+        var path = components.percentEncodedPath
         while path.hasSuffix("/") { path.removeLast() }
         if path.isEmpty {
             path = "/api"
@@ -188,7 +189,7 @@ public actor OpenRouterClient: LLMClientProtocol {
                 path += "/api"
             }
         }
-        components.path = path
+        components.percentEncodedPath = path
         return components.url ?? defaultBaseURL
     }
 

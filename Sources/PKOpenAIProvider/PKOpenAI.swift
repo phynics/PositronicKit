@@ -1,5 +1,6 @@
 import Foundation
 import PKContracts
+import PKUtilities
 
 /// Entry point for configuring PKRuntime against OpenAI or an OpenAI-compatible endpoint.
 public enum PKOpenAI: LLMProviderFactory {
@@ -24,18 +25,40 @@ public enum PKOpenAI: LLMProviderFactory {
     }
 
     /// Creates an OpenAI or OpenAI-compatible client with its structured-output adapter.
+    ///
+    /// A path in the configured endpoint is kept as a prefix, and a trailing `/v1` is optional:
+    /// `https://gateway.example/proxy` and `https://gateway.example/proxy/v1` both send chat
+    /// requests to `https://gateway.example/proxy/v1/chat/completions`.
     public static func makeClient(
         configuration: LLMConfiguration
     ) -> OpenAIClient {
+        makeClient(
+            configuration: configuration,
+            transport: URLSessionProviderHTTPTransport(
+                timeoutIntervalForRequest: configuration.activeProviderConfiguration.timeoutInterval
+            )
+        )
+    }
+
+    package static func makeClient(
+        configuration: LLMConfiguration,
+        transport: any ProviderHTTPTransport
+    ) -> OpenAIClient {
         let providerConfig = configuration.activeProviderConfiguration
+        let endpoint = URL(string: providerConfig.endpoint)
+            .flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+            .flatMap { $0.host?.isEmpty == false ? $0 : nil }
+        let scheme = endpoint?.scheme ?? "https"
         return OpenAIClient(
             apiKey: providerConfig.apiKey,
             modelName: providerConfig.modelName,
-            host: URL(string: providerConfig.endpoint)?.host ?? "api.openai.com",
-            port: URL(string: providerConfig.endpoint)?.port ?? 443,
-            scheme: URL(string: providerConfig.endpoint)?.scheme ?? "https",
+            host: endpoint?.host ?? "api.openai.com",
+            port: endpoint?.port ?? (scheme.lowercased() == "http" ? 80 : 443),
+            scheme: scheme,
+            basePath: endpoint.map(OpenAIClient.basePath(of:)) ?? "",
             timeoutInterval: providerConfig.timeoutInterval,
             maxRetries: providerConfig.maxRetries,
+            transport: transport,
             structuredOutputAdapter: configuration.activeProvider == .openAI
                 ? NativeJSONSchemaStructuredOutputAdapter()
                 : PromptAugmentedJSONSchemaAdapter()
