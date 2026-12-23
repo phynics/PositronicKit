@@ -58,8 +58,12 @@ fails the shell when `xcrun swift --version` is not 6.4.x.
 nix develop                        # enter the dev shell
 nix develop -c make doctor         # validate the toolchain and its patched libraries
 nix develop -c make verify-products
-nix develop -c swift test --filter MessageContentTests
+nix develop -c swift test --build-system native --filter MessageContentTests
 ```
+
+On Linux the shell exports `SWIFT_BUILD_FLAGS` with `--build-system native`, so Make targets need no
+extra option. Pass that option to a direct `swift build` or `swift test`: the default engine, Swift
+Build, does not accept the flake's sysroot.
 
 Inside the shell, `make doctor` reports the Nix backend and validates the toolchain instead of
 requiring a container runtime. The container stays canonical for CI and `make agent-verify`;

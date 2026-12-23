@@ -114,6 +114,14 @@
           runHook preInstall
           mkdir -p "$out"
           cp -a usr/. "$out/"
+
+          # autoPatchelfHook fixes the toolchain's own binaries, not the programs
+          # it links. Clang would give those the host's /lib64 loader, which cannot
+          # load the newer Nix glibc on their run path, so name the Nix loader.
+          for driver in clang clang++; do
+            echo "-Wl,--dynamic-linker=${pkgs.stdenv.cc.bintools.dynamicLinker}" \
+              > "$out/bin/$driver.cfg"
+          done
           runHook postInstall
         '';
 
@@ -148,6 +156,12 @@
             if [ "''${POSITRONICKIT_NIX_SHELL:-}" != "1" ]; then
               export POSITRONICKIT_NIX_SHELL=1
               export SDKROOT="${mkSwiftSysroot pkgs (mkSwiftToolchain pkgs system)}"
+              # mkShell exports CC=gcc, but SwiftPM needs the toolchain's Clang.
+              export CC=clang CXX=clang++
+              # SwiftPM's default engine, Swift Build, accepts neither SDKROOT on
+              # Linux nor a toolchain outside usr/bin. Use the deprecated native
+              # engine until the flake supports Swift Build.
+              export SWIFT_BUILD_FLAGS="--build-system native -Xswiftc -warnings-as-errors"
               echo "PositronicKit flake: $(swift --version 2>/dev/null | head -n1)"
               echo "Run 'make doctor' to validate the toolchain and its patched libraries."
             fi
