@@ -33,6 +33,8 @@ public actor OpenAIClient: LLMClientProtocol {
     private let host: String
     private let port: Int
     private let scheme: String
+    /// Percent-encoded path prefix that precedes `/v1`; empty when the API is at the host root.
+    private let basePath: String
     private let timeoutInterval: TimeInterval
     private let maxRetries: Int
     private let api: OpenAIAPI
@@ -55,13 +57,13 @@ public actor OpenAIClient: LLMClientProtocol {
 
     package init(
         apiKey: String, modelName: String = "gpt-4o", host: String = "api.openai.com",
-        port: Int = 443, scheme: String = "https", timeoutInterval: TimeInterval = 60.0,
+        port: Int = 443, scheme: String = "https", basePath: String = "", timeoutInterval: TimeInterval = 60.0,
         maxRetries: Int = 3, transport: any ProviderHTTPTransport,
         structuredOutputAdapter: any StructuredOutputAdapter = NativeJSONSchemaStructuredOutputAdapter(),
         api: OpenAIAPI = .automatic
     ) {
         self.apiKey = apiKey; self.modelName = modelName; self.host = host
-        self.port = port; self.scheme = scheme; self.timeoutInterval = timeoutInterval
+        self.port = port; self.scheme = scheme; self.basePath = basePath; self.timeoutInterval = timeoutInterval
         self.maxRetries = maxRetries; self.transport = transport
         self.structuredOutputAdapter = structuredOutputAdapter; self.api = api
     }
@@ -81,7 +83,20 @@ public actor OpenAIClient: LLMClientProtocol {
         components.scheme = scheme
         ProviderURLComponents.setHost(host, on: &components)
         ProviderURLComponents.setPort(port, for: scheme, on: &components)
+        components.percentEncodedPath = basePath
         return components.url ?? URL(string: "https://api.openai.com")!
+    }
+
+    /// Returns the endpoint's percent-encoded path without trailing slashes or a final `/v1`.
+    ///
+    /// The client appends `v1/...` itself, and endpoints are commonly written with the version
+    /// included, so `https://host/proxy` and `https://host/proxy/v1` name the same API.
+    package static func basePath(of endpoint: URLComponents) -> String {
+        var segments = endpoint.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+        while segments.last?.isEmpty == true { segments.removeLast() }
+        if segments.last == "v1" { segments.removeLast() }
+        while segments.last?.isEmpty == true { segments.removeLast() }
+        return segments.joined(separator: "/")
     }
 
     public func chatStream(messages: [LLMMessage], tools: [LLMToolDefinition]?, toolChoice: LLMToolChoice?, responseFormat: LLMResponseFormat?, generationParameters: GenerationParameters?) async -> AsyncThrowingStream<LLMStreamChunk, Error> {

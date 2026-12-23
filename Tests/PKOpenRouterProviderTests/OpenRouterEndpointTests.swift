@@ -15,6 +15,7 @@ struct OpenRouterEndpointTests {
         ("https://openrouter.ai", "https://openrouter.ai/api"),
         ("https://openrouter.ai/api", "https://openrouter.ai/api"),
         ("https://gateway.example/custom/openrouter", "https://gateway.example/custom/openrouter/api"),
+        ("https://gateway.example/tenant%2Fa/api", "https://gateway.example/tenant%2Fa/api"),
     ]
 
     @Test("OpenRouter chat and model paths retain configured base paths")

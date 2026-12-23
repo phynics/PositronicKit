@@ -8,6 +8,17 @@ for tagged releases beginning with `1.0.0`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Provider clients honour the whole configured endpoint (#433).** `PKOpenAI.makeClient` and
+  `makeConfiguredProvider` keep a path prefix, so `https://gateway.example/proxy` sends chat
+  requests to `https://gateway.example/proxy/v1/chat/completions` instead of dropping `/proxy`.
+  The same applies to Responses and model listing. A trailing `/v1` stays optional. An endpoint
+  that names a full operation path, such as `/v1/chat/completions`, worked only because the path
+  was dropped; configure its base instead. An `http` endpoint without a port now uses port 80
+  rather than 443. `PKOpenRouterProvider` keeps percent-encoded characters in a path prefix, so
+  `tenant%2Fa` stays one segment.
+
 ## [7.0.0] - 2026-11-01
 
 > **Candidate status.** This section includes the `7.0.0-rc.3` candidate. Stable `7.0.0`
