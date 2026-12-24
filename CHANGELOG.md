@@ -8,26 +8,11 @@ for tagged releases beginning with `1.0.0`.
 
 ## [Unreleased]
 
-### Fixed
+## [7.0.0] - 2026-12-24
 
-- **Provider clients honour the whole configured endpoint (#433).** `PKOpenAI.makeClient` and
-  `makeConfiguredProvider` keep a path prefix, so `https://gateway.example/proxy` sends chat
-  requests to `https://gateway.example/proxy/v1/chat/completions` instead of dropping `/proxy`.
-  The same applies to Responses and model listing. A trailing `/v1` stays optional. An endpoint
-  that names a full operation path, such as `/v1/chat/completions`, worked only because the path
-  was dropped; configure its base instead. An `http` endpoint without a port now uses port 80
-  rather than 443. `PKOpenRouterProvider` keeps percent-encoded characters in a path prefix, so
-  `tenant%2Fa` stays one segment.
-- **Renaming a Timeline no longer loses a concurrent change (#442).** Renaming a Timeline while an
-  Agent attached to or detached from it could silently undo the attachment, the detachment or the
-  new title. Rename, Agent detach, forced Agent deletion and Agent retirement now re-read the stored
-  Timeline and run one at a time with its other changes. A failed rename leaves the title unchanged.
-
-## [7.0.0] - 2026-11-01
-
-> **Candidate status.** This section includes the `7.0.0-rc.3` candidate. Stable `7.0.0`
-> remains unpublished. Read the [rc.3 notes](docs/releases/7.0.0-rc.3.md) for the changes
-> since rc.2 and the evidence still required before the stable release.
+> **Candidate status.** This section includes the `7.0.0-rc.4` candidate. Stable `7.0.0`
+> remains unpublished. Read the [rc.4 notes](docs/releases/7.0.0-rc.4.md) for the changes
+> since rc.3 and the evidence still required before the stable release.
 
 > **Major release.** 7.0.0 removes public API and replaces several runtime seams. Read the
 > [migration guide](docs/Migrating-to-7.md) before upgrading from `6.0.x` or `6.1.0`.
@@ -285,6 +270,18 @@ for tagged releases beginning with `1.0.0`.
 
 ### Fixed
 
+- **Provider clients honour the whole configured endpoint (#433).** `PKOpenAI.makeClient` and
+  `makeConfiguredProvider` keep a path prefix, so `https://gateway.example/proxy` sends chat
+  requests to `https://gateway.example/proxy/v1/chat/completions` instead of dropping `/proxy`.
+  The same applies to Responses and model listing. A trailing `/v1` stays optional. An endpoint
+  that names a full operation path, such as `/v1/chat/completions`, worked only because the path
+  was dropped; configure its base instead. An `http` endpoint without a port now uses port 80
+  rather than 443. `PKOpenRouterProvider` keeps percent-encoded characters in a path prefix, so
+  `tenant%2Fa` stays one segment.
+- **Renaming a Timeline no longer loses a concurrent change (#442).** Renaming a Timeline while an
+  Agent attached to or detached from it could silently undo the attachment, the detachment or the
+  new title. Rename, Agent detach, forced Agent deletion and Agent retirement now re-read the stored
+  Timeline and run one at a time with its other changes. A failed rename leaves the title unchanged.
 - **OpenAI Chat Completions reports an unusable tool-call recovery (#408).** When a stream finishes
   with `tool_calls` but recovery returns none, the stream now throws `unexpectedResponse`, matching
   OpenRouter. Previously it ended with no tool call and no error, so the Turn could not tell.
@@ -370,6 +367,10 @@ for tagged releases beginning with `1.0.0`.
 
 ### Changed
 
+- **`swift-json-schema` is pinned at 0.15.0 (#437).** It was 0.11.2 through rc.3. An application
+  that also pins `swift-json-schema` exactly must move to 0.15.0 with this release. Validation
+  changes with it: string length limits count Unicode code points, a `pattern` that cannot compile
+  now fails validation, and URI formats follow Draft 2020-12.
 - **The runtime holds no prompt-journal state (#293).** `TimelinePromptJournals`, the
   `TimelinePromptHistory` journal diff, append-pressure compaction, and `StructuredDiffHint`
   plumbing are removed. A changed semi-stable segment is re-rendered in place and reported as one
